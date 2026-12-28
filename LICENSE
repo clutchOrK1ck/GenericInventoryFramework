@@ -1,0 +1,29 @@
+GenericInventoryFramework Evaluation License
+
+Copyright 2026 Serhii Poklonskyi (clutchOrK1ck)
+
+This license covers the copyright holder's code and other original material in
+InventorySystem and GridInventory, including their source and compiled forms.
+Third-party material remains subject to its own terms. All rights not expressly
+granted here are reserved.
+
+You may copy, build, run, and modify the software solely for internal evaluation
+and prototyping. This permission includes evaluating the software for a potential
+commercial project before adopting it for production.
+
+Obtain prior written permission from the copyright holder before using the
+software in commercial production or distributing a game or other product that
+incorporates it. This evaluation license does not authorize redistribution of the
+software outside your organization, subject to any rights that applicable law
+or the repository hosting terms grant independently of this license.
+
+You may not sell or sublicense either plugin as a standalone product, or copy,
+bundle, or embed any of the covered software in another plugin. These terms also
+apply to modified versions that incorporate material covered by this license.
+
+For commercial licensing inquiries, use the contact listed in LICENSING.md and
+include a short description of your project. Sending an inquiry does not grant
+permission.
+
+To the extent permitted by applicable law, the software is provided as is,
+without warranties.
