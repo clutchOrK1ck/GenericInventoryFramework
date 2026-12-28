@@ -1,0 +1,28 @@
+﻿{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "InventorySystem",
+	"Description": "A generic inventory system",
+	"Category": "Other",
+	"CreatedBy": "clutchOrK1ck",
+	"CreatedByURL": "clutchorkick.dev",
+	"DocsURL": "",
+	"MarketplaceURL": "",
+	"CanContainContent": true,
+	"IsBetaVersion": true,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "InventorySystem",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "InventorySystemEd",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		}
+	]
+}
