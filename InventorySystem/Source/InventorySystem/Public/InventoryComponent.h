@@ -6,6 +6,7 @@
 #include "AIController.h"
 #include "InventoryItemBase.h"
 #include "InventoryWidgetBase.h"
+#include "ItemDrop.h"
 #include "Storage.h"
 #include "Components/ActorComponent.h"
 #include "Serialization.h"
@@ -113,42 +114,6 @@ public:
 	 */
 	UPROPERTY(EditAnywhere, Category = "Object inventory")
 	bool bPlayerMustBeUsingToModify;
-};
-
-UINTERFACE()
-class UItemDropper : public UInterface
-{
-	GENERATED_BODY()
-};
-
-class IItemDropper
-{
-	GENERATED_BODY()
-	
-public:
-	UFUNCTION(BlueprintImplementableEvent)
-	void Drop(AActor* DropActor);
-};
-
-/**
- * objects of this class implement dropping items
- */
-UCLASS(Blueprintable)
-class UItemDropImpl : public UObject
-{
-	GENERATED_BODY()
-
-public:
-	virtual UWorld* GetWorld() const override;
-	
-	UFUNCTION(BlueprintImplementableEvent, meta=(ForceAsFunction))
-	void Drop(AActor* DropActor, UInventoryComponent* Inventory);
-};
-
-UENUM()
-enum class EItemDropImplementation : uint8 {
-	ItemDropperInterface UMETA(ToolTip = "Dropping will be performed by an object implementing the 'ItemDropper' interface. This interface can be implemented by the inventory itself (has priority) or by the actor owning the inventory"),
-	DropImpl UMETA(ToolTip = "Supply an item drop implementation class")
 };
 
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))

@@ -345,7 +345,9 @@ bool UInventoryComponent::LoadItemFromSaveData(const FInventoryItemSaveData& Ite
 			               ItemTemplate,
 			               ItemSaveData.Quantity,
 			               ItemSaveData.ParentContainerId,
-			               ItemSaveData.Location),
+			               ItemSaveData.Location,
+			               ItemSaveData.DynamicAttributes,
+			               ItemSaveData.SpatialProperties),
 			false
 		);
 	} else
@@ -691,8 +693,16 @@ TFunction<void(AActor*)> UInventoryComponent::FindDropImplementation(bool& Succe
 
 bool UInventoryComponent::Drop(const FInventoryItemHandle& Item, const int Num, EInventoryErrorCode& ErrorCode)
 {
+	if (!this->GetOwner()->HasAuthority())
+	{
+		UE_LOG(LogTemp, Error, TEXT("Items should only be dropped on server"));
+		ErrorCode = EInventoryErrorCode::InvalidOperation;
+		return false;
+	}
+	
 	if (!bCanDropItems || Item.Inventory.Get() != this)
 	{
+		UE_LOG(LogTemp, Error, TEXT("This inventory cannot drop items or the item to be dropped does not belong to the inventory"));
 		ErrorCode = EInventoryErrorCode::InvalidOperation;
 		return false;
 	}
@@ -702,35 +712,38 @@ bool UInventoryComponent::Drop(const FInventoryItemHandle& Item, const int Num, 
 	
 	if (!bFoundDropImpl)
 	{
+		UE_LOG(LogTemp, Error, TEXT("Could not find item drop implementation"));
 		ErrorCode = EInventoryErrorCode::InvalidOperation;
 		return false;
 	}
 	
 	if (const FInventoryItem* ExistingItem = Item.GetPtr())
 	{
-		const FInventoryItem It = *ExistingItem;
+		UInventoryItemBase* const ItemTemplate = **ExistingItem;
+		const int32 StackQuantity = ExistingItem->Num();
 		
 		// the item has a chance to refuse being dropped (quest items and the like)
-		if (!It->CanBeDropped())
+		if (!ItemTemplate->CanBeDropped())
 		{
 			ErrorCode = EInventoryErrorCode::InvalidOperation; // TODO another error code?
 			return false;
 		}
 		
-		if (!It->Implements<UWorldDroppable>())
+		if (!ItemTemplate->Implements<UDroppableInventoryItem>())
 		{
-			UE_LOG(LogTemp, Error, TEXT("Item to drop does not implement the InventoryItemToWorldActorProducer interface"));
+			UE_LOG(LogTemp, Error, TEXT("Item to drop does not implement the DroppableInventoryItem interface"));
 			ErrorCode = EInventoryErrorCode::InvalidOperation;
 			return false;
 		}
 		
-		if (It.Num() < Num) // cannot drop more items than stored in the inventory
+		if (StackQuantity < Num) // cannot drop more items than stored in the inventory
 		{
 			ErrorCode = EInventoryErrorCode::InvalidOperation;
 			return false;
 		}
 		
-		const TSubclassOf<AActor> DropActorClass = IWorldDroppable::Execute_GetActorClass(*It);
+		const TSubclassOf<AActor> DropActorClass =
+			IDroppableInventoryItem::Execute_GetDropActorClass(ItemTemplate, Item);
 		if (DropActorClass.Get() == nullptr)
 		{
 			UE_LOG(LogTemp, Error, TEXT("Item to drop has returned a null AActor class"));
@@ -738,28 +751,48 @@ bool UInventoryComponent::Drop(const FInventoryItemHandle& Item, const int Num, 
 			return false;
 		}
 		
-		AActor* DropActor = GetWorld()->SpawnActor(DropActorClass);
+		// spawn the actor into the world
 		
-		// TODO pick-ups are not yet implemented
-		// as a rule, we want to be able to pick that back up
-		/*if (!DropActor->Implements<UItemPickup>())
-		{
-			UE_LOG(LogTemp, Warning, TEXT("Dropped actor of class '%s' but it does implement the '%s' interface and cannot be picked up"),
-				*DropActor->GetClass()->GetName(), *UItemPickup::StaticClass()->GetName());
-		}*/
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		
-		// TODO we have just created a dropped item, and it should be replicating when playing in multiplayer?
-		if (GetWorld()->GetNetMode() != NM_Standalone)
+		const FVector SpawnLocation = FVector::ZeroVector;
+		const FRotator SpawnRotation = FRotator::ZeroRotator;
+		
+		AActor* DropActor = GetWorld()->SpawnActor(DropActorClass, &SpawnLocation, &SpawnRotation, SpawnParams);
+		
+		if (!DropActor)
 		{
-			DropActor->SetReplicates(true);
-			DropActor->SetReplicateMovement(true); // TODO also movement?
+			UE_LOG(LogTemp, Error, TEXT("Could not spawn the item drop actor"));
+			return false;
 		}
 		
-		IWorldDroppable::Execute_Configure(*It, DropActor, Num); // the item configures its dropped representation
+		// TODO pick-ups are not yet implemented
 		
-		EInventoryErrorCode Er;
-		this->UpdateQuantity(It, -Num, Er);
+		if (!Item.IsValid())
+		{
+			DropActor->Destroy();
+			ErrorCode = EInventoryErrorCode::InvalidOperation;
+			return false;
+		}
+
+		IDroppableInventoryItem::Execute_OnDropped(ItemTemplate, DropActor, Item, Num);
+
+		// Drop hooks can run Blueprint code that changes the inventory array.
+		const FInventoryItem* CurrentItem = Item.GetPtr();
+		if (!CurrentItem)
+		{
+			DropActor->Destroy();
+			ErrorCode = EInventoryErrorCode::InvalidOperation;
+			return false;
+		}
+		if (!UpdateQuantity(*CurrentItem, -Num, ErrorCode))
+		{
+			DropActor->Destroy();
+			return false;
+		}
 		
+		// execute dropping gameplay logic (see the interface documentation)
 		DropImpl(DropActor);
 		return true;
 	}

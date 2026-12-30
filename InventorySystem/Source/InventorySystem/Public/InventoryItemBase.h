@@ -123,37 +123,6 @@ public:
 };
 
 /**
- * this interface must be implemented by inventory item classes that can be dropped into the world as an AActor
- */
-UINTERFACE()
-class UWorldDroppable : public UInterface
-{
-	GENERATED_BODY()
-};
-
-class IWorldDroppable
-{
-	GENERATED_BODY()
-
-public:
-	/**
-	 * Class of the AActor that must be spawned when this item is dropped
-	 * @return 
-	 */
-	UFUNCTION(BlueprintCallable, BlueprintNativeEvent)
-	TSubclassOf<AActor> GetActorClass() const;
-	
-	/**
-	 * Allows to set properties on the dropped AActor instance.
-	 * @param WorldInstance the item's AActor instance
-	 * @param NumDropped the number of this item that was dropped
-	 */
-	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, meta=(
-		ToolTip = "Lets the inventory item configure an instance of AActor that represents it. Here you can for example transfer item properties to AActor properties"))
-	void Configure(AActor* WorldInstance, const int NumDropped) const;
-};
-
-/**
  * an item in the storage, with a unique id and quantity
  *
  * the inventory component exclusively owns the authority to create and modify objects of this class.
@@ -290,10 +259,17 @@ private:
 	UPROPERTY()
 	FInstancedStruct SpatialProperties;
 
-	// all-args constructor
 	FInventoryItem(UInventoryComponent* Inventory, const FGuid& Id, UInventoryItemBase* Item, int32 Num, const FGuid& ContainerId,
-				 const FSpatialLocation& SpatialLocation) :
-		Inventory(Inventory), Id(Id), Item(Item), Quantity(Num), ContainingItemId(ContainerId), Location(SpatialLocation)
+		const FSpatialLocation& SpatialLocation, const FDynamicAttributes& InDynamicAttributes,
+		const FInstancedStruct& InSpatialProperties)
+		: Id(Id)
+		, Item(Item)
+		, Inventory(Inventory)
+		, Location(SpatialLocation)
+		, Quantity(Num)
+		, ContainingItemId(ContainerId)
+		, DynamicAttributes(InDynamicAttributes)
+		, SpatialProperties(InSpatialProperties)
 	{
 		check(Inventory);
 		check(Id.IsValid());
@@ -303,7 +279,7 @@ private:
 
 	// create with random id, with specified number and at the specified location
 	FInventoryItem(UInventoryComponent* Inventory, UInventoryItemBase* Item, int32 Num, const FSpatialLocation& SpatialLocation)
-		: FInventoryItem(Inventory, FGuid::NewGuid(), Item, Num, FGuid(), SpatialLocation)
+		: FInventoryItem(Inventory, FGuid::NewGuid(), Item, Num, FGuid(), SpatialLocation, {}, {})
 	{
 	}
 };
@@ -379,6 +355,14 @@ public:
 	{
 		const FInventoryItem* Item = Handle.GetPtr();
 		return Item ? Item->GetLocation() : FSpatialLocation{};
+	}
+
+	/** Returns the item's internal storage properties, or an empty struct if unavailable. */
+	UFUNCTION(BlueprintPure, Category = "Inventory|Item")
+	static FInstancedStruct GetSpatialProperties(const FInventoryItemHandle& Handle)
+	{
+		const FInventoryItem* Item = Handle.GetPtr();
+		return Item ? Item->GetSpatialProperties() : FInstancedStruct{};
 	}
 
 	UFUNCTION(BlueprintPure, Category = "Inventory|Item")

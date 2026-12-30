@@ -160,6 +160,7 @@ void UStorage::Initialize(UInventoryComponent* Owner, const FInventoryItem& Cont
 		
 		ResolvedStorageType = ContainerItem->GetStorageType();
 		OwningContainerId = ContainerItem.GetId();
+		SpatialProperties = ContainerItem.GetSpatialProperties();
 	} else
 	{
 		ResolvedStorageType = Owner->GetStorageType();
@@ -170,7 +171,7 @@ void UStorage::Initialize(UInventoryComponent* Owner, const FInventoryItem& Cont
 	
 	if (ResolvedStorageType->HasSpatialLayout())
 	{
-		if (SpatialProperties.IsSet())
+		if (SpatialProperties.IsSet() && SpatialProperties.GetValue().IsValid())
 		{
 			this->SpatialLayout = ResolvedStorageType->GetLayoutFactory()->MakeLayoutInstance(*SpatialProperties);
 		} else
